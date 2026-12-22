@@ -1,6 +1,6 @@
-# 区域信用评级展业引擎
+# 信用评级区域展业分析平台
 
-> **Regional Credit Rating BD Platform** — 基于轻量湖仓架构的信评展业分析平台
+> **Regional Credit Rating BD Analytics Platform** — 基于轻量湖仓分离架构的信评展业分析平台
 
 基于 Wind 城投债数据与地方财力数据，平台提供评级机构全景、已评级主体全景、准入门槛模拟器、展业帮手圈、评级发债案例（含 HTML 导出）五大核心分析模块，实现从底层数据到展业决策的端到端交付。
 
