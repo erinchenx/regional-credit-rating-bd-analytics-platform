@@ -249,6 +249,33 @@ div[data-testid="stSelectbox"] div[data-baseweb="select"] > div > div {
     align-items: center !important;
 }
 
+/* 「待开始分析」玻璃罩：只在玻璃罩出现时，把主内容区 wrapper 变成 fixed 包含块，
+   使遮罩仅覆盖侧边栏右侧的主内容区，弹窗在右侧区域居中，不盖侧边栏 */
+[data-testid="stAppViewContainer"]:has(.pending-glass) > div:has(> [data-testid="stMain"]) {
+    transform: translateZ(0);
+}
+.pending-glass {
+    position: fixed; inset: 0; z-index: 999980;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+    background: rgba(248, 250, 249, 0.45);
+    -webkit-backdrop-filter: blur(6px) saturate(0.9);
+    backdrop-filter: blur(6px) saturate(0.9);
+}
+.pending-glass-card {
+    width: auto; max-width: min(760px, 100%);
+    background: #ffffff; border: 1px solid #d1e0de; border-radius: 14px;
+    padding: 26px 30px; text-align: center;
+    box-shadow: 0 12px 40px rgba(26, 58, 58, 0.16);
+}
+.pending-glass-title {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    font-size: 17px; font-weight: 700; color: #1a3a3a; margin-bottom: 10px;
+}
+.pending-glass-icon { color: #2d5a5e; flex-shrink: 0; }
+.pending-glass-msg { font-size: 15px; color: #3d5453; line-height: 1.8; white-space: nowrap; }
+.pending-glass-msg b { color: #1a3a3a; font-weight: 700; }
+
 """, unsafe_allow_html=True)
 
 # ──────────────────────────────────────────────
@@ -340,6 +367,10 @@ CITY_COORDS = {
 # ══════════════════════════════════════════════
 # UI 辅助函数（纯渲染逻辑，不含业务计算）
 # ══════════════════════════════════════════════
+
+# 侧边栏默认选中的省份（省份列表按名称排序时「上海市」排第一，这里显式固定为四川省）
+DEFAULT_PROVINCE = "四川省"
+
 
 def _available_provinces() -> list[str]:
     if not FISCAL_DIR.exists():
@@ -773,9 +804,10 @@ with st.sidebar:
         with col2:
             provs = _available_provinces()
             if provs:
-                province_input = st.selectbox("目标省份", provs, index=0, label_visibility="collapsed")
+                _default_idx = provs.index(DEFAULT_PROVINCE) if DEFAULT_PROVINCE in provs else 0
+                province_input = st.selectbox("目标省份", provs, index=_default_idx, label_visibility="collapsed")
             else:
-                province_input = st.text_input("目标省份（精确名称）", value="四川省", label_visibility="collapsed")
+                province_input = st.text_input("目标省份（精确名称）", value=DEFAULT_PROVINCE, label_visibility="collapsed")
     run_btn = st.button("开始分析", type="primary", use_container_width=True, icon=":material/play_arrow:")
     st.markdown("---")
     # ── 数据版本与降级提示 ────────────────────────────────
@@ -845,7 +877,7 @@ if not BOND_FILE.exists():
 #   1) 用户点击了「开始分析」；
 #   2) 首次进入页面（session_state 里还没有任何结果），自动装载默认省份。
 #
-# 由右侧顶部「待开始分析」提示条交代两侧不一致。
+# 由右侧「待开始分析」玻璃罩弹窗交代两侧不一致。
 needs_reload = (
     run_btn
     or "result" not in st.session_state
@@ -986,15 +1018,28 @@ sc_uw      = res["underwriters"] #主承销商排名表（DataFrame），一行�
 actual_ags = res["actual_ags"] #该省内实际展业的评级机构名单（list）。Tab 0 热力矩阵的"我方机构"下拉框、Tab 3 展业帮手圈的机构选择器、Tab 4 发债案例的机构选择器，都需要知道该省有哪些机构可以选。
 
 # ────────────────────────────────────────────
-# 「待开始分析」提示条：侧边栏省份与右侧已加载的省份不一致
+# 「待开始分析」玻璃罩弹窗：侧边栏省份与右侧已加载的省份不一致
 # ────────────────────────────────────────────
 # 切换下拉框不会自动重算，此时左侧是新选省份、右侧仍是上一次分析结果，
-# 两者对不上，必须显式告知，否则用户会误读成"这就是新省份的数据"。
+# 两者对不上，用模糊玻璃罩盖住右侧主内容区并在其中居中提示，
+# 遮罩以主内容区 wrapper 为包含块（见同款 CSS），不覆盖侧边栏，侧边栏保持可点击。
 if province_input != prov_name:
     st.markdown(
-        f'''<div class="sec-note" style="border-left:4px solid #B8860B;padding:12px;background:#FDF6E3;border-radius:5px;line-height:1.6;">
-        <strong>待开始分析：</strong>侧边栏已选择「{province_input}」，下方展示的仍是上次分析结果「{prov_name}」。<br>
-        点击侧边栏的「开始分析」按钮，加载「{province_input}」的数据。
+        f'''<div class="pending-glass" role="alertdialog" aria-label="待开始分析">
+        <div class="pending-glass-card">
+            <div class="pending-glass-title">
+                <svg class="pending-glass-icon" viewBox="0 0 24 24" width="18" height="18" fill="none"
+                     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <line x1="12" y1="11" x2="12" y2="16"></line>
+                    <line x1="12" y1="8" x2="12" y2="8.01"></line>
+                </svg>
+                待开始分析
+            </div>
+            <div class="pending-glass-msg">
+                侧边栏已选择<b>「{province_input}」</b>，请点击侧边栏的<b>「开始分析」</b>按钮。
+            </div>
+        </div>
     </div>''',
         unsafe_allow_html=True,
     )
