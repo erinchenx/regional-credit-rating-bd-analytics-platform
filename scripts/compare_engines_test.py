@@ -246,10 +246,10 @@ def compare_numeric_col(label: str, pdf: pd.DataFrame, ddf: pd.DataFrame,
 def build_pandas_data(province: str) -> dict:
     """跑完整 Excel 降级链路，返回各层结果。"""
     print(f"{C}[pandas] Excel 降级路径，加载{province}数据...{E}")
-    df_qg = stg_load_bond_data(BOND_FILE, _mtime=_file_mtime(BOND_FILE))
+    df_qg = stg_load_bond_data(BOND_FILE, mtime=_file_mtime(BOND_FILE))
     fiscal_path = FISCAL_DIR / f"{FISCAL_YEAR}年{province}财力.xlsx"
     df_fiscal = stg_load_fiscal_data(FISCAL_DIR, FISCAL_YEAR, province,
-                                     _mtime=_file_mtime(fiscal_path))
+                                     mtime=_file_mtime(fiscal_path))
     df_prov = int_filter_province(df_qg, province)
     df_prov = int_join_fiscal(df_prov, df_fiscal)
     sc_zt   = int_build_issuer_view(df_prov)

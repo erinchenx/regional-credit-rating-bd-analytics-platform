@@ -52,9 +52,9 @@ def datalayer_switch(province: str, df_qg: pd.DataFrame, fy: str, snap: str) -> 
     fiscal_path = C.RAW_FISCAL_DIR / f"{fy}年{province}财力.xlsx"
     df_fiscal = stg_load_fiscal_data(
         C.RAW_FISCAL_DIR, fy, province,
-        _mtime=_file_mtime(fiscal_path),
+        mtime=_file_mtime(fiscal_path),
         db_path=C.DB_PATH,
-        _active_snapshot=snap,
+        active_snapshot=snap,
     )
 
     df_prov = int_filter_province(df_qg, province)

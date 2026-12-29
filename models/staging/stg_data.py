@@ -426,9 +426,9 @@ def _dqc_fiscal(df: pd.DataFrame, source_path: Path) -> None:
 @st.cache_data(show_spinner=False)
 def stg_load_bond_data(
     bond_file: Path,
-    _mtime: float = 0.0,
+    mtime: float = 0.0,
     db_path: Path | None = None,
-    _active_snapshot: str = "",
+    active_snapshot: str = "",
 ) -> pd.DataFrame:
     """
     【Staging / 缓存层】读取全国城投债数据。
@@ -437,16 +437,19 @@ def stg_load_bond_data(
       1. DuckDB 优先：若 db_path 存在且 v_bond 视图可用，从 DuckDB 读取
          - 速度：百毫秒级（bench4 全国债券宽表冷加载中位 279.0ms）
          - 数据已在 build_warehouse.py 阶段完成归一化和 DQC
-         - _active_snapshot 作为缓存 key，版本切换时自动失效
       2. Excel 降级：若 DuckDB 不可用，回退到直接读取 Excel
          - 适用场景：首次部署前、build_warehouse.py 尚未运行时
          - 速度：秒级（bench3 Q3 旧流程债券读取中位 3.19s）
-         - _mtime 作为缓存 key，文件替换时自动失效
 
-    缓存策略：
-      DuckDB 路径：stg_load_bond_data(BOND_FILE, db_path=DB_PATH,
-                                       _active_snapshot=version["active_bond_snapshot"])
-      Excel  路径：stg_load_bond_data(BOND_FILE, _mtime=_file_mtime(BOND_FILE))
+    缓存策略（参数名不带下划线才会进入 @st.cache_data 的缓存键；
+              下划线开头的参数会被 Streamlit 排除在缓存键之外）：
+      DuckDB 路径：active_snapshot 纳入缓存键，快照版本切换后不再命中旧缓存
+      Excel  路径：mtime 纳入缓存键，文件替换后不再命中旧缓存
+
+    调用示例：
+      stg_load_bond_data(BOND_FILE, db_path=DB_PATH,
+                         active_snapshot=version["active_bond_snapshot"])
+      stg_load_bond_data(BOND_FILE, mtime=_file_mtime(BOND_FILE))
     """
     # ── 优先路径：从 DuckDB 读取（数据已预处理，速度极快）──────────
     if db_path is not None and db_path.exists():
@@ -461,7 +464,7 @@ def stg_load_bond_data(
 
             logger.info(
                 f"[Staging] DuckDB 读取成功：{len(df):,} 行 "
-                f"（快照版本：{_active_snapshot}）"
+                f"（快照版本：{active_snapshot}）"
             )
             return df
 
@@ -491,9 +494,9 @@ def stg_load_fiscal_data(
     fiscal_dir: Path,
     fiscal_year: str,
     province: str,
-    _mtime: float = 0.0,
+    mtime: float = 0.0,
     db_path: Path | None = None,
-    _active_snapshot: str = "",
+    active_snapshot: str = "",
 ) -> pd.DataFrame:
     """
     【Staging / 缓存层】读取单省财力数据。
@@ -502,9 +505,9 @@ def stg_load_fiscal_data(
       1. DuckDB 优先：从 v_fiscal 视图按省份筛选
       2. Excel 降级：直接读取原始 Excel 文件
 
-    缓存策略：
-      DuckDB 路径：_active_snapshot 作为 key（版本切换时失效）
-      Excel  路径：_mtime 作为 key（文件替换时失效）
+    缓存策略（参数名不带下划线才会进入 @st.cache_data 的缓存键）：
+      DuckDB 路径：active_snapshot 纳入缓存键，快照版本切换后不再命中旧缓存
+      Excel  路径：mtime 纳入缓存键，文件替换后不再命中旧缓存
     """
     # ── 优先路径：从 DuckDB 读取 ────────────────────────────────
     if db_path is not None and db_path.exists():

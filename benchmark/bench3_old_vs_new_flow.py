@@ -158,8 +158,8 @@ def run(province: str | None = None, warmup: int = 1, reps: int = 10, new_reps: 
 
     # ── 预载一次 Excel 数据（计时之外），供「处理耗时」重复使用 ──
     C.clear_caches()
-    bond_xl = stg_load_bond_data(bond_xlsx, _mtime=bond_mtime)  # db_path=None → 走 Excel 降级路径
-    fiscal_xl = stg_load_fiscal_data(C.RAW_FISCAL_DIR, fy, prov_name, _mtime=fiscal_mtime)
+    bond_xl = stg_load_bond_data(bond_xlsx, mtime=bond_mtime)  # db_path=None → 走 Excel 降级路径
+    fiscal_xl = stg_load_fiscal_data(C.RAW_FISCAL_DIR, fy, prov_name, mtime=fiscal_mtime)
     C.info(f"Excel 载入完成：债券 {len(bond_xl):,} 行，财力 {len(fiscal_xl):,} 行（预载，用于处理计时）")
 
     results: dict = {
@@ -187,12 +187,12 @@ def run(province: str | None = None, warmup: int = 1, reps: int = 10, new_reps: 
 
     # ── 旧流程读取函数（Excel，昂贵）──
     def read_bond_fiscal():
-        b = stg_load_bond_data(bond_xlsx, _mtime=bond_mtime)
-        f = stg_load_fiscal_data(C.RAW_FISCAL_DIR, fy, prov_name, _mtime=fiscal_mtime)
+        b = stg_load_bond_data(bond_xlsx, mtime=bond_mtime)
+        f = stg_load_fiscal_data(C.RAW_FISCAL_DIR, fy, prov_name, mtime=fiscal_mtime)
         return b, f
 
     def read_bond_only():
-        return stg_load_bond_data(bond_xlsx, _mtime=bond_mtime)
+        return stg_load_bond_data(bond_xlsx, mtime=bond_mtime)
 
     def _record(name: str, desc: str, read_t: dict, proc_t: dict, new_t: dict, cons: dict,
                 dqc_t: dict | None = None) -> None:

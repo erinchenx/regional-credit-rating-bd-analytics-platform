@@ -73,8 +73,8 @@ def new_pipeline(df_qg, prov_name, agency, triple, like, bench_sql, bench_params
     fiscal_xlsx = C.RAW_FISCAL_DIR / f"{fy}年{prov_name}财力.xlsx"
     fiscal = stg_load_fiscal_data(
         C.RAW_FISCAL_DIR, fy, prov_name,
-        _mtime=_file_mtime(fiscal_xlsx),
-        db_path=C.DB_PATH, _active_snapshot=snap,
+        mtime=_file_mtime(fiscal_xlsx),
+        db_path=C.DB_PATH, active_snapshot=snap,
     )
     prov = int_filter_province(df_qg, prov_name)
     joined = int_join_fiscal(prov.copy(), fiscal)
@@ -117,9 +117,9 @@ def run(province: str | None = None, warmup: int = 1, reps: int = 10) -> dict:
 
     # ── 旧流程：Excel 数据冷加载一次（计时外），随后缓存预热 ──
     C.clear_caches()
-    bond_xl = stg_load_bond_data(bond_xlsx, _mtime=_file_mtime(bond_xlsx))
+    bond_xl = stg_load_bond_data(bond_xlsx, mtime=_file_mtime(bond_xlsx))
     fiscal_xl = stg_load_fiscal_data(
-        C.RAW_FISCAL_DIR, fy, prov_name, _mtime=_file_mtime(C.RAW_FISCAL_DIR / f"{fy}年{prov_name}财力.xlsx")
+        C.RAW_FISCAL_DIR, fy, prov_name, mtime=_file_mtime(C.RAW_FISCAL_DIR / f"{fy}年{prov_name}财力.xlsx")
     )
     old_pipeline(bond_xl, fiscal_xl, prov_name, agency, triple)  # 预热 int_* 缓存
     t_old = C.timeit(lambda: old_pipeline(bond_xl, fiscal_xl, prov_name, agency, triple),

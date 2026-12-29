@@ -41,7 +41,8 @@ scripts/build_warehouse.py
   │                                                         │
   │  特点：可被 Tableau / Power BI / DBeaver 直接连接       │
   │        视图定义版本化，激活版本由 active_version.json   │
-  │        管理，切换历史快照只需改 JSON，零 SQL 改动        │
+  │        管理，切换历史快照运行 --activate 重注册视图     │
+  │        并更新 JSON，无需手改 SQL                        │
   └─────────────────────────────────────────────────────────┘
 
 使用场景：
@@ -440,7 +441,7 @@ def update_active_version(snapshot_date: str, fiscal_year: str, dqc_report: list
 
     这个文件的作用：
     - Streamlit 和 DuckDB 读取此文件，知道应该查询哪个 Parquet 快照
-    - 切换历史快照时，只需改这个 JSON，不需要改任何代码或 SQL
+    - 切换历史快照时，只需运行 --activate 重注册视图并更新此 JSON，不需要改任何代码或 SQL
     - 可以进行版本回滚：把 active_bond_snapshot 改为旧日期即可
     - list用来存放dqc的提示信息后续放在streamlit页面
 

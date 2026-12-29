@@ -46,9 +46,9 @@ from models.staging.stg_data import (
 
 def _old_cold(bond_xlsx, fiscal_xlsx, prov_name, agency, triple, fy):
     """旧流程冷读取：每轮重新解析 Excel，再跑完整数据层。"""
-    bond_xl = stg_load_bond_data(bond_xlsx, _mtime=_file_mtime(bond_xlsx))
+    bond_xl = stg_load_bond_data(bond_xlsx, mtime=_file_mtime(bond_xlsx))
     fiscal_xl = stg_load_fiscal_data(
-        C.RAW_FISCAL_DIR, fy, prov_name, _mtime=_file_mtime(fiscal_xlsx)
+        C.RAW_FISCAL_DIR, fy, prov_name, mtime=_file_mtime(fiscal_xlsx)
     )
     return old_pipeline(bond_xl, fiscal_xl, prov_name, agency, triple)
 

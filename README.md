@@ -352,7 +352,7 @@ python scripts/build_warehouse.py --bond-file "全国城投债数据_WIND截止2
 python scripts/build_warehouse.py --activate 20230216
 ```
 
-不重新处理 Excel，只更新 DuckDB 视图指向和 `active_version.json`，秒级生效。`v_bond` 视图立即指向对应 Parquet，Streamlit 缓存自动失效，刷新页面即可看到指定版本的分析数据。
+不重新处理 Excel，只重跑视图注册（将 `v_bond` 视图重新指向目标 Parquet）并更新 `active_version.json`，秒级生效。Streamlit 侧 `@st.cache_data` 的缓存键包含快照版本号（`active_snapshot` 参数不带下划线，会进入缓存键），切换版本后不再命中旧版本缓存；重新点击「开始分析」或重开会话即可看到指定版本的分析数据，无需重启服务进程。
 
 ### 版本管理
 

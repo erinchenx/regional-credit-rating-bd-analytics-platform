@@ -632,15 +632,15 @@ def load_bond_data() -> pd.DataFrame:
       - DuckDB 可用（build_warehouse.py 已运行）→ 从 DuckDB 视图读取，毫秒级
       - DuckDB 不可用 → 降级到 Excel 读取，秒级
 
-    缓存 key 设计：
-      - DuckDB 路径：_active_snapshot 版本号变化时失效
-      - Excel  路径：_mtime 文件修改时间变化时失效
+    缓存 key 设计（参数不带下划线，均进入 @st.cache_data 的缓存键）：
+      - DuckDB 路径：active_snapshot 版本号变化后不再命中旧缓存
+      - Excel  路径：mtime 文件修改时间变化后不再命中旧缓存
     """
     return stg_load_bond_data(
         BOND_FILE,
-        _mtime=_file_mtime(BOND_FILE),          # Excel 降级路径的缓存 key
+        mtime=_file_mtime(BOND_FILE),            # Excel 降级路径的缓存 key
         db_path=DB_PATH,                         # DuckDB 服务文件路径
-        _active_snapshot=_active_snap,           # DuckDB 路径的缓存 key（快照版本号）
+        active_snapshot=_active_snap,            # DuckDB 路径的缓存 key（快照版本号）
     )
 
 
@@ -676,9 +676,9 @@ def run_analysis(df_qg: pd.DataFrame, province: str) -> dict | None:
     fiscal_path = FISCAL_DIR / f"{FISCAL_YEAR}年{province}财力.xlsx"
     df_fiscal = stg_load_fiscal_data(
         FISCAL_DIR, FISCAL_YEAR, province,
-        _mtime=_file_mtime(fiscal_path),
+        mtime=_file_mtime(fiscal_path),
         db_path=DB_PATH,
-        _active_snapshot=_active_snap,
+        active_snapshot=_active_snap,
     )
 
     # ── ② Intermediate：DQC 保留在 Python 层 ────────────────────
@@ -892,9 +892,9 @@ if needs_reload:
         _fiscal_path_pre = FISCAL_DIR / f"{FISCAL_YEAR}年{province_input}财力.xlsx"
         _fiscal_df = stg_load_fiscal_data(
             FISCAL_DIR, FISCAL_YEAR, province_input,
-            _mtime=_file_mtime(_fiscal_path_pre),
+            mtime=_file_mtime(_fiscal_path_pre),
             db_path=DB_PATH,
-            _active_snapshot=_active_snap,
+            active_snapshot=_active_snap,
         )
 
         # ── 财力城市名 DQC 提示 ────────────────────────────
@@ -1100,9 +1100,9 @@ with tabs[1]:
     # 复用 staging 缓存（mtime 不变则直接命中，无二次磁盘读取）
     _fiscal_path   = FISCAL_DIR / f"{FISCAL_YEAR}年{prov_name}财力.xlsx"
     _fiscal_df     = stg_load_fiscal_data(FISCAL_DIR, FISCAL_YEAR, prov_name,
-                                          _mtime=_file_mtime(_fiscal_path),
+                                          mtime=_file_mtime(_fiscal_path),
                                           db_path=DB_PATH,
-                                          _active_snapshot=_active_snap,
+                                          active_snapshot=_active_snap,
                                           )
     _fiscal_cities = _fiscal_df["城市"].dropna().tolist() if "城市" in _fiscal_df.columns else []
     map_fig = build_map_fig(sc_zt, "" if map_lv=="全部行政级别" else map_lv, "" if map_rt=="全部信用级别" else map_rt, fiscal_cities=_fiscal_cities)
