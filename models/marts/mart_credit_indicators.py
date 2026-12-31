@@ -185,7 +185,7 @@ def mart_agency_stats(df: pd.DataFrame) -> pd.DataFrame:
     【Mart】评级机构市场格局表。
 
     输入：省份债券宽表（含财力，含重复主体记录）
-    输出列：序号 | 评级机构 | 主体数 | 债项数 | 主体占比 | 债项/主体
+    输出列：序号 | 评级机构 | 主体数 | 债项数 | 省内主体市占率_pct | 省内债项主体比
 
     业务口径：
       - 主体数：按主体评级机构分组，统计唯一主体名称数量（去重）。
@@ -254,7 +254,7 @@ def mart_competition_matrix(
     df: pd.DataFrame,
     my_agency: str,
     dimension: str,
-) -> tuple[object, dict, list[str], list[str]]:
+) -> tuple[dict, list[str], list[str]]:
     """
     【Mart】评级机构竞争热力矩阵数据。
 
@@ -375,7 +375,7 @@ def mart_underwriter_stats(df: pd.DataFrame) -> pd.DataFrame:
     【Mart】主承销商业务排名表。
 
     输入：省份债券宽表
-    输出列：序号 | 主承销商 | 已承做主体数 | 债项发行数 | 发行总额_亿 | 发行倍数
+    输出列：序号 | 主承销商 | 已承做主体数 | 债项发行数 | 发行总额(亿元) | 发行倍数
     """
     df2 = df.dropna(subset=["主承销商"]).copy()
     df2["主承销商"] = df2["主承销商"].str.split(",")

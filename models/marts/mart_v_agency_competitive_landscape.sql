@@ -16,7 +16,8 @@
 --    筛选器 = 省份
 
 -- 依赖：int_v_issuer_enriched（Intermediate）
--- 用途：Tab 0 竞争热力矩阵
+-- 用途：评级机构×四维（城市/行政级别/主体评级/财力区间）主体计数基础宽表，
+--       BI 中透视即可复现竞争热力矩阵（Tableau 配置见上）
 -- ============================================================
 
 CREATE OR REPLACE VIEW v_agency_competitive_landscape AS

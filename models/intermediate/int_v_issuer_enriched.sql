@@ -9,9 +9,9 @@
 --   3. 财力分段：统一的 CASE WHEN 区间划分
 --
 -- 设计动机（DRY 原则）：
---   财力 JOIN 和财力分段 CASE WHEN 在原代码中出现了两次：
+--   财力 JOIN 和财力分段 CASE WHEN 原先在多个 Marts 视图中重复：
 --     - v_agency_competitive_landscape
---     - m_underwriter_stats
+--     - v_underwriter_stats
 --   将这段逻辑上移至此中间视图后，所有下游直接引用，
 --   未来修改分段边界（如 100 → 150 亿）只需改这一处。
 --
@@ -19,9 +19,9 @@
 -- 被引用：
 --   v_issuer_profile                  → SELECT * FROM int_v_issuer_enriched
 --   v_agency_competitive_landscape    → SELECT 竞争分析字段
---   m_financial_bench                 → WHERE 筛选后聚合分位数
---   m_city_credit_overview             → WHERE 筛选后按城市汇总
---   m_underwriter_stats               → 通过 v_bond JOIN 此视图获取财力分段
+--   v_financial_bench                 → WHERE 筛选后聚合分位数
+--   v_city_credit_overview            → WHERE 筛选后按城市汇总
+--   v_underwriter_stats               → 通过 v_bond JOIN 此视图获取财力分段
 -- ============================================================
 
 CREATE OR REPLACE VIEW int_v_issuer_enriched AS
@@ -30,8 +30,9 @@ WITH
 
 -- ── Step 1：主体去重 ───────────────────────────────────────
 -- 对 v_bond 按发行人去重，每家平台只保留一条代表性记录。
--- ORDER BY 行政级别量化 DESC 确保优先保留行政级别最高的那条，
--- 与 Streamlit 中 int_build_issuer_view() 的逻辑保持一致。
+-- ORDER BY 行政级别量化 DESC 确保优先保留行政级别最高的那条。
+-- 注意：未复刻 int_build_issuer_view() 的完整排序键
+-- （财力 → 行政级别 → 主体级别 → 总资产），同级主体间两侧选中的代表记录可能不同。
 deduped_issuers AS (
     SELECT DISTINCT ON (发行人中文名称)
         发行人中文名称,
@@ -57,10 +58,9 @@ deduped_issuers AS (
 ),
 
 -- ── Step 2：财力聚合 ───────────────────────────────────────
--- 每个城市取最大财力值，处理一城多行的情况。
--- 在 Staging 层，财力数据已按省份分文件存储，
--- 合并后同一城市可能出现多行（如多年数据），
--- 取 MAX 确保与 Streamlit 的 int_join_fiscal() 逻辑一致。
+-- v_fiscal 通过通配符扫描全部省份财力文件，这里按城市取 MAX 兜底去重，
+-- 处理同一城市出现多行的情况（Python 侧 int_join_fiscal() 直接左连接、
+-- 不做聚合，依赖 Staging DQC 硬拦截城市重复；两者前提均为一城一行）。
 city_fiscal AS (
     SELECT
         城市,

@@ -28,7 +28,7 @@ Excel 降级链路（pandas）与 DuckDB 服务链路（Parquet + SQL 视图）�
 用法：
     python scripts/compare_engines_test.py              # 自动选省
     python scripts/compare_engines_test.py 江苏省        # 手动指定省份
-    python scripts/compare_engines_test.py 四川省 --agency 联合资信评估股份有限公司
+    python scripts/compare_engines_test.py 四川省 --agency 中诚信国际信用评级有限责任公司
 """
 
 import argparse
@@ -268,8 +268,8 @@ def compare_kpi(pdata: dict, province: str) -> bool:
     说明：
       已评级主体_家：
         pandas  = len(sc_zt)，即主体评级非空的去重发行人
-        DuckDB  = v_province_kpi 中 COUNT DISTINCT WHERE 主体评级机构 NOT NULL
-        → 过滤字段略有不同（主体评级 vs 主体评级机构），允许小差异
+        DuckDB  = v_province_kpi 中 COUNT DISTINCT CASE WHEN 主体评级 IS NOT NULL AND TRIM(主体评级) != ''
+        → 两侧过滤字段一致（均为主体评级），对照保留 atol=30 的容差
       债项总数、发行总额、覆盖城市：均来自 v_bond，应完全一致
     """
     section("KPI · 顶部指标卡片")
@@ -539,7 +539,7 @@ def compare_tab3(pdata: dict, province: str, agency: str) -> bool:
 
 
     B. 展业帮手圈（v_partner_network）
-    选定评级机构：中诚信；选定一家主承销商（已承做主体数最多的一家）
+    选定评级机构：由 --agency 指定（默认中诚信）；选定一家主承销商（已承做主体数最多的一家）
     重点验证指标：
     1. 这家主承销商在该省的主体业务数量(即主承销商的客户数)
     2. 我方客户数（my_issuers）
@@ -575,7 +575,7 @@ def compare_tab3(pdata: dict, province: str, agency: str) -> bool:
     results.append(compare_df_counts("主承销商机构数量", pd_uw, dq_uw))
     
     # B. 展业帮手圈
-    info(f"PartB 测试背景：选定我方评级机构：中诚信；选定主承销商（计算出已承做主体数最多的一家）, 然后验证主承销商的客户数 | 我方客户数 | 共同客户数 | 共同客户列表 是否一致")
+    info(f"PartB 测试背景：选定我方评级机构：{agency}；选定主承销商（计算出已承做主体数最多的一家）, 然后验证主承销商的客户数 | 我方客户数 | 共同客户数 | 共同客户列表 是否一致")
     
     # 找出已承做主体数最多的主承销商以及这家主承销商的客户数
     top_uw_name = None
@@ -645,7 +645,7 @@ def compare_tab3(pdata: dict, province: str, agency: str) -> bool:
           AND 省份 LIKE ?
     """, [agency, f"%{prov_kw}%"])
     
-    # 省级聚合：合并同一承销商在不同城市/级别的数据
+    # 省级聚合（防御性）：v_partner_network 粒度已为 省×评级机构×主承销商，此处按主承销商聚合、合并共同客户列表
     if not dq_partner_detail.empty:
         # 按主承销商聚合
         dq_partner = dq_partner_detail.groupby("主承销商").agg({

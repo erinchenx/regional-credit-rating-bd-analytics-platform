@@ -1,10 +1,10 @@
 # 信用评级区域展业分析平台
 
-> **Regional Credit Rating BD Analytics Platform** — 基于轻量湖仓分离架构的信评展业分析平台
+> **Regional Credit Rating BD Analytics Platform**
 
-基于 Wind 城投债数据与地方财力数据，平台提供评级机构全景、已评级主体全景、准入门槛模拟器、展业帮手圈、评级发债案例（含 HTML 导出）五大核心分析模块，实现从底层数据到展业决策的端到端交付。
+一个基于轻量湖仓架构的数据分析平台，将债券及财务数据转化为可复用的数据资产和交互式分析模块。
 
-**An end-to-end analytics solution for credit rating agencies built on a lightweight Lakehouse architecture (Parquet + DuckDB). By standardizing and modeling LGFV bond and local fiscal data from Wind, the platform delivers five core business modules: Credit Rating Landscape, Rated Entity Landscape, Financial Admission Simulator, Partner Network, and Rating Case Studies with HTML export functionality for generating client-ready portable reports. It bridges the gap between raw financial data and strategic business development decisions.**
+An analytical platform built on a lightweight lakehouse architecture, transforming bond and financial data into reusable data assets and interactive analytical modules.
 
 ---
 
@@ -24,11 +24,7 @@
 
 ## 项目定位
 
-本项目是面向信评机构的轻量湖仓分析平台，基于真实金融业务场景构建，为信评机构提供数据驱动的展业支持。
-
-以 Parquet 数据湖 + DuckDB 服务层为轻量湖仓数据底座，应用层由 pandas 承担动态透视、复杂集合运算、明细筛选与降级兜底。以 Streamlit 轻量 UI 框架交付评级机构全景、已评级主体全景、准入门槛模拟器、展业帮手圈、评级发债案例五大核心分析界面。
-
-该平台将分散的 Wind 债券数据，以及来自财汇数据库和统计公报的地方财力数据，转化为标准化、版本化、可多端消费的数据资产，覆盖“竞对博弈、区域研判、券商匹配、准入模拟与案例展示”五大核心业务场景，同时满足市场人员、分析师与管理层的差异化需求。
+本项目为面向信评展业场景的交互式分析应用，涵盖五大分析模块，包括评级机构竞争格局、区域已评级主体分布、指标准入模拟、主承销商匹配及评级发债案例展示。将人工小时级的数据调研工作升级为标准化、版本化、可秒级响应的交互式分析模块，提高区域研判效率的同时减少了团队间高频的重复工作，并统一了市场团队、分析师与管理层的指标口径，同时兼顾三类角色的差异化需求。
 
 | 用户群体 | 核心需求                                                                                                 | 对应功能板块                                                           |
 | -------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
@@ -81,7 +77,11 @@
 
 ## 技术架构
 
-项目以 Parquet + DuckDB 为轻量湖仓数据底座，应用层以 pandas 承担动态透视、复杂集合运算、明细筛选与降级兜底。交付物包括：① Streamlit 决策看板，供业务人员、分析师、管理者直接使用；② 数据底座（`.duckdb` 视图 + Parquet 数据湖），供 BI 与后续应用复用。
+轻量数据架构：采用 Parquet 数据湖 + DuckDB 服务层的轻量湖仓数据底座，每期数据经 ETL 入湖为 Parquet 列式文件，并注册为服务层 `.duckdb` 视图，取代运行时直接解析 Excel，实现数据层分析提速。同时，将分散的 Wind 债券数据，以及来自财汇数据库和统计公报的地方财力数据，转化为标准化、版本化、可多端消费的数据资产。
+
+计算引擎按查询特征分工：DuckDB 引擎展开 `.duckdb` 中的 SQL 视图定义，直接扫描 Parquet 文件，通过谓词下推（Predicate Pushdown）和列裁剪（Column Pruning）等查询优化机制，高效完成固定口径视图的过滤与聚合。Pandas 则负责动态透视、复杂集合运算、明细筛选与降级兜底。
+
+交付物包括：① Streamlit 应用，供业务人员、分析师、管理者直接使用；② 数据底座（`.duckdb` 视图 + Parquet 数据湖），供 BI 与后续应用复用。
 
 ### 总体架构
 
@@ -116,7 +116,7 @@
 
 #### 轻量湖仓：数据底座
 
-项目采用 Parquet + DuckDB 轻量湖仓数据底座，存储与计算解耦——Parquet 只存数据，`.duckdb` 只存视图定义（业务口径），二者可独立演进。客户的 IT 团队可以单独升级分析逻辑而不影响已有数据资产，降低维护成本。
+项目采用 Parquet + DuckDB 轻量湖仓数据底座，Parquet 只存数据，`.duckdb` 只存视图定义（业务口径），二者可独立演进。客户的 IT 团队可以单独升级分析逻辑而不影响已有数据资产，降低维护成本。
 
 - **数据可移植性**：`.parquet` 文件是清洗后高性能、标准化的中间层数据资产，具有高扩展性，可被 Spark、Java、R、云平台直接消费。客户未来迁移至 Spark 或云平台时，无需重新清洗数据，保护数据资产的长期价值。
 - **高性能列存**：Parquet 列式存储，体积较 Excel 缩小约 72%；每期数据经 ETL 预处理为 Parquet，取代运行时 Excel 解析，首次分析完整数据层从约 4.1s 降至 0.70s（约 5.8 倍）。
@@ -305,7 +305,7 @@ python scripts/compare_engines_test.py 四川省 --agency 中诚信国际信用�
 ### 启动应用
 
 ```bash
-# 从项目根目录运行（二选一，效果完全相同）
+# 从项目根目录运行（二选一）
 streamlit run app/main.py
 python -m streamlit run app/main.py
 ```
@@ -380,12 +380,17 @@ python scripts/build_warehouse.py --activate 20230216
 ```
 Staging 层
   ├── Schema Check（硬错误）
-  │     核心列缺失或归一化后全为空 → raise ValueError，阻断流程
+  │     债券核心列缺失或归一化后全为空；财力「城市/一般公共预算收入(亿元)」列缺失
+  │     → raise ValueError，阻断流程
   ├── Value Check - 关键维度（硬错误）
   │     发行人/省份/城市 缺失率 ≤2%：自动剔除并警告（不中断）
   │                               >2%：raise ValueError，阻断流程
   ├── Value Check - 财务字段（软警告）
   │     总资产/净利润等 空值率 >80% → 警告提示（不中断）
+  ├── No-Null Check - 财力主键（硬错误）
+  │     财力「城市」字段存在空值 → raise ValueError，阻断流程
+  ├── Uniqueness Check - 财力主键（硬错误）
+  │     财力同一城市出现多行 → raise ValueError，阻断流程（上游防膨胀）
   └── City-name Check（软警告）
         财力数据城市名长度 < 2 字符 → 警告提示（不中断）
 

@@ -48,7 +48,7 @@ def ensure_exports(parquet_path: Path, force: bool = False) -> tuple[Path, Path]
         df = pd.read_parquet(parquet_path)
         if need_xlsx:
             C.info(f"导出 xlsx（openpyxl，{len(df):,} 行）... 首次较慢，请稍候")
-            # 项目未安装 xlsxwriter，使用 openpyxl 引擎
+            # 项目不依赖 xlsxwriter，使用 openpyxl 引擎
             df.to_excel(xlsx_path, index=False, engine="openpyxl")
         if need_csv:
             C.info(f"导出 csv（{len(df):,} 行）...")

@@ -2,7 +2,7 @@
 """
 scripts/build_warehouse.py
 ===========================
-【数据仓库初始化脚本】湖仓分离架构 · ETL 入库
+【数据仓库初始化脚本】轻量湖仓架构 · ETL 入库
 
 职责：
   将原始 Excel 文件转换为 Parquet 格式（数据湖层），
@@ -53,7 +53,7 @@ scripts/build_warehouse.py
 运行方式（从项目根目录）：
   python scripts/build_warehouse.py
   python scripts/build_warehouse.py --bond-file "全国城投债数据_WIND截止20240101.xlsx" #指定处理某期文件
-  python scripts/build_warehouse.py --activate bond_20230216  # 激活指定快照版本
+  python scripts/build_warehouse.py --activate 20230216  # 激活指定快照版本
 """
 
 import argparse
@@ -147,9 +147,10 @@ def build_bond_parquet(bond_excel_path: Path) -> tuple[Path,list]:
     这套命名规则确保：
     - 每期快照独立存放，不覆盖历史文件
     - 版本号直接从文件名读取，无需额外元数据
-    - DuckDB 视图可以用通配符 bond/*.parquet 同时扫描多期数据
+    - 激活版本时，v_bond 视图只需重新指向对应快照的 Parquet 文件
+      （单快照绑定，不做多期合并扫描）
 
-    返回：生成的 Parquet 文件路径
+    返回：(parquet_path, dqc_report) —— Parquet 文件路径与 DQC 报告列表
     """
    
     # ── 提取版本号（8位日期）──────────────────────────────────────
@@ -204,8 +205,8 @@ def build_bond_parquet(bond_excel_path: Path) -> tuple[Path,list]:
     df["_snapshot_source"] = bond_excel_path.name # 原始文件名，供审计追溯
 
     # ── DQC（复用 staging 层逻辑，在 build 阶段就拦截问题数据）─────
-    # 注意：build_warehouse 是离线脚本，_dqc_bond 里的 st.warning 在此处
-    # 不会触发 Streamlit UI，只会打印到终端（因为 logger 已接管）
+    # 注意：build_warehouse 是离线脚本，_dqc_bond 内的 st.markdown 提示
+    # 不会渲染到 Streamlit 页面，仅 logger.warning 输出到终端
     logger.info("[Bond] 执行 DQC 检查...")
     try:
         df, dqc_report = _dqc_bond(df, bond_excel_path)
@@ -234,8 +235,9 @@ def build_fiscal_parquets(fiscal_dir: Path, fiscal_year: str) -> list[Path]:
     """
     将所有省份财力 Excel 批量转换为 Parquet 文件。
 
-    财力数据体量小（每省几十行），统一存为单个 fiscal_<年份>.parquet，
-    便于 DuckDB 一次扫描所有省份数据后在 SQL 层做省份筛选。
+    财力数据体量小（每省几十行），每省单独存为 {省份}_{年份}.parquet，
+    便于按省份定位与重跑；DuckDB 侧 v_fiscal 通过 fiscal/*.parquet 通配符
+    一次扫描全部省份文件，在 SQL 层做省份筛选。
 
     文件命名规则：
       fiscal/四川省_2021.parquet
@@ -347,7 +349,7 @@ def run_sql_file(con: duckdb.DuckDBPyConnection, sql_path: Path, params: dict | 
 def register_duckdb_views(snapshot_date: str, fiscal_year: str) -> None:
     """
     按 Staging → Intermediate → Marts 顺序读取并执行所有 .sql 模型文件，
-    将视图和 Macro 持久化写入 DuckDB 服务文件。
+    将全部 SQL 视图持久化写入 DuckDB 服务文件。
 
     构建流：
       Staging 层    models/staging/stg_v_*.sql
@@ -355,7 +357,7 @@ def register_duckdb_views(snapshot_date: str, fiscal_year: str) -> None:
       Intermediate 层  models/intermediate/int_*.sql
                       ↓  主体去重 + 财力 JOIN + 财力分段（唯一定义处）
       Marts 层      models/marts/mart_*.sql
-                      ↓  Views + Macros，直接引用上层，无重复逻辑
+                      ↓  只包含 Views（视图），直接引用上层，无重复逻辑
 
     路径策略：
       使用 .resolve().as_posix() 生成绝对正斜杠路径，
@@ -374,35 +376,12 @@ def register_duckdb_views(snapshot_date: str, fiscal_year: str) -> None:
 
 
     # ── SQL 执行层级顺序（顺序不可打乱，下层依赖上层）────────────
-    
-    
-    #原逻辑：会报错，因为mart_m_province_kpi.sql依赖mart_v_province_kpi.sql
-    #但是按照字母顺序mart_m_province_kpi.sql在mart_v_province_kpi.sql前面，会先被读进duckdb
-    
+    # 层内按文件名字母序执行；Marts 视图只依赖 Staging / Intermediate，彼此无依赖
     SQL_LAYERS: list[tuple[str, list[Path]]] = [
         ("Staging",       sorted((MODELS_DIR / "staging").glob("stg_*.sql"))),
         ("Intermediate",  sorted((MODELS_DIR / "intermediate").glob("int_*.sql"))),
         ("Marts",         sorted((MODELS_DIR / "marts").glob("mart_*.sql"))),
     ]
-    '''
-
-    # Marts 层 ──mart_m_province_kpi.sql依赖mart_v_province_kpi.sql
-    # 必须让mart_v_province_kpi.sql先于─mart_m_province_kpi.sql被读进duckdb
-    # 
-
-    # 生成一个sql列表，装的是每个sql文件的 Path 对象（即完整的路径信息），按字母顺序排序
-    marts_sql_files = sorted((MODELS_DIR / "marts").glob("mart_*.sql"))
-    
-    # 将mart_v_province_kpi.sql的Path移动到列表最前面
-    marts_sql_files.sort(key=lambda x: 0 if "province_summary" in x.name else 1)
-
-    # 顺序不可打乱，下层依赖上层
-    SQL_LAYERS: list[tuple[str, list[Path]]] = [
-        ("Staging",      sorted((MODELS_DIR / "staging").glob("stg_*.sql"))),
-        ("Intermediate", sorted((MODELS_DIR / "intermediate").glob("int_*.sql"))),
-        ("Marts",        marts_sql_files), # 使用手动重排后的列表
-    ]
-    '''
     
     logger.info(f"[DuckDB] 连接：{DB_PATH}")
     
@@ -442,7 +421,7 @@ def update_active_version(snapshot_date: str, fiscal_year: str, dqc_report: list
     这个文件的作用：
     - Streamlit 和 DuckDB 读取此文件，知道应该查询哪个 Parquet 快照
     - 切换历史快照时，只需运行 --activate 重注册视图并更新此 JSON，不需要改任何代码或 SQL
-    - 可以进行版本回滚：把 active_bond_snapshot 改为旧日期即可
+    - 可以进行版本回滚：运行 --activate <旧版本号> 即可（视图与 JSON 一并更新）
     - list用来存放dqc的提示信息后续放在streamlit页面
 
     文件结构示例：
@@ -494,7 +473,7 @@ def build(bond_excel_path: Path | None = None) -> str:
     返回：本次构建激活的快照版本号（如 "20230216"）
     """
     logger.info("=" * 60)
-    logger.info("开始构建数据仓库（湖仓分离架构）")
+    logger.info("开始构建数据仓库（轻量湖仓架构）")
     logger.info("=" * 60)
 
     # ── 确定目标债券 Excel ──────────────────────────────────────
@@ -558,7 +537,7 @@ def activate_snapshot(snapshot_date: str) -> None:
     logger.info(f"[Activate] 切换到快照版本：{snapshot_date}")
     register_duckdb_views(snapshot_date, FISCAL_YEAR)
     update_active_version(snapshot_date, FISCAL_YEAR)
-    logger.info(f"[Activate] ✅ 已切换至版本 {snapshot_date}，无需重启应用")
+    logger.info(f"[Activate] ✅ 已切换至版本 {snapshot_date}，重新点击「开始分析」即可生效（无需重启服务）")
 
 
 # ──────────────────────────────────────────────
@@ -569,7 +548,7 @@ def activate_snapshot(snapshot_date: str) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="信用评级区域展业分析平台 · 数据仓库构建脚本（湖仓分离架构）",
+        description="信用评级区域展业分析平台 · 数据仓库构建脚本（轻量湖仓架构）",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 使用示例：

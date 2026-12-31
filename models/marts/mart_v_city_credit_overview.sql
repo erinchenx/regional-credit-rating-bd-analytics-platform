@@ -8,19 +8,20 @@
 --  城市主体总数 | 主体评级 | 该评级主体数 | 城投行政级别 | 细分主体数
 
 -- 依赖：int_v_issuer_enriched（Intermediate）
--- 用途：Tab 1 城市主体明细
+-- 用途：城市信用概览（城市财力省内排名、城市×评级×行政级别主体分布），
+--       与平台城市维度的主体分布分析内容等价，BI 中按省份筛选即可复现
 -- ============================================================
 
 CREATE OR REPLACE VIEW v_city_credit_overview AS
 WITH
 
-    -- Step 1：不再筛选，直接用全量数据（相比宏，去掉了 WHERE 参数条件）
+    -- Step 1：全量读取（不做省份/条件筛选）
     filtered AS (
         SELECT *
         FROM int_v_issuer_enriched
     ),
 
-    -- Step 2：城市财力排名（相比宏，窗口函数加了 PARTITION BY 省份）
+    -- Step 2：城市财力排名（按省份分区计算）
     city_rank AS (
         SELECT
             省份,
@@ -35,7 +36,7 @@ WITH
         GROUP BY 省份, 城市, 城市财力_亿元
     ),
 
-    -- Step 3：城市 × 评级 汇总（相比宏，GROUP BY 和窗口函数加了省份）
+    -- Step 3：城市 × 评级 汇总（按省份、城市汇总）
     rating_summary AS (
         SELECT
             省份,
@@ -47,7 +48,7 @@ WITH
         GROUP BY 省份, 城市, 主体评级
     ),
 
-    -- Step 4：城市 × 评级 × 行政级别 明细（相比宏，GROUP BY 加了省份）
+    -- Step 4：城市 × 评级 × 行政级别 明细
     detail AS (
         SELECT
             省份,
@@ -59,7 +60,7 @@ WITH
         GROUP BY 省份, 城市, 主体评级, 城投行政级别
     )
 
-    -- Step 5：四表关联（相比宏，JOIN 条件加了省份）
+    -- Step 5：四表关联（按省份、城市关联）
     SELECT
         d.省份,
         d.城市,

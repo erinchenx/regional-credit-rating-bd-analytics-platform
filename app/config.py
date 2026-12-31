@@ -21,7 +21,7 @@ DQC_STATUS_FAIL = "🔴 拦截"
 #
 # BOND_VALUE_WARN_NULL
 #   允许部分空值、但空值率超过阈值时发出警告的字段。  
-#   Soft Warning，使用st.warning
+#   Soft Warning，使用 logger.warning + st.markdown（.dqc-note 提示条）
 #   原因：财务数据未披露是正常业务现象，但如果某列 80% 以上都空，
 #         很可能是导出时漏选了字段，值得提醒,但不中断流程。
 
@@ -97,7 +97,7 @@ FISCAL_STRICT_NO_NULL = ["城市"]
 INT_JOIN_EXPANSION_THRESHOLD = 1.01
 
 # 覆盖率预警阈值：
-# Soft Warning，使用logger.warning(msg) + st.warning()
+# Soft Warning，使用 logger.warning(msg) + st.markdown()
 # 如果全省债项能匹配到财力的数据低于此阈值，说明财力文件可能不全或名称不匹配
 INT_JOIN_MATCH_RATE_THRESHOLD = 0.80
 
@@ -110,7 +110,7 @@ INT_JOIN_MATCH_RATE_THRESHOLD = 0.80
 # 在Marts层，DQC关注 “业务逻辑是否合理”。使用
 
 # 平台财力适配审计：如果省级平台出现在该省财力垫底的城市，需进行数据提示，
-# soft warning，使用logger.warning(msg) + st.warning()
+# soft warning，使用 logger.warning(msg) + UI 层 st.markdown() 提示条
 # 业务逻辑：省级平台通常代表一个省份最高信用层级，理应匹配省内财力较强的城市。
 # 异常识别：如果一个省级平台落在全省财力中位线以下的 50% 区域，即便不是录入错误，也极有可能是业务上的“边缘平台”或执行特定政策任务的“省代县”主体，具有极高的信评预警价值。
 

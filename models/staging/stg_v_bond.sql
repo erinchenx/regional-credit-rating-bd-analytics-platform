@@ -12,8 +12,8 @@
 --   - 所有下游视图的原始数据来源
 --
 -- 依赖：无（直接读 Parquet）
--- 被引用：v_fiscal, int_v_issuer_enriched, v_province_kpi,
---          v_agency_market_share, m_underwriter_stats, m_partner_network
+-- 被引用：int_v_issuer_enriched, v_province_kpi, v_agency_market_share,
+--          v_underwriter_stats, v_partner_network
 -- ============================================================
 
 CREATE OR REPLACE VIEW v_bond AS

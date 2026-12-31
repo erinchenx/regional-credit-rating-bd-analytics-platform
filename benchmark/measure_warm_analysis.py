@@ -61,7 +61,7 @@ def old_pipeline(bond_xl, fiscal_xl, prov_name, agency, triple):
     iss = int_build_issuer_view(joined)
 
     sc_pj = mart_agency_stats(prov)                  # Tab0 机构表
-    mart_underwriter_stats(prov)                     # Tab3 主承销商排名
+    mart_underwriter_stats(prov)                     # 主承销商承做排名（UI 未直接展示）
     mart_competition_matrix(joined, agency, "fiscal")  # Tab0 热力矩阵（pandas）
     B2.q1_pandas_compute(iss, triple)                # Tab2 财务准入基准（pandas）
     mart_partner_network(joined, agency, "", "")      # Tab3

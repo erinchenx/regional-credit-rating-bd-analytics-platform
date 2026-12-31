@@ -1,14 +1,14 @@
 # -*- coding: utf-8 -*-
 """
 信用评级区域展业分析平台  —  Streamlit Web App（dbt 分层重构版）
-运行：streamlit run main.py
-依赖：pip install streamlit pandas numpy openpyxl plotly xlsxwriter
+运行（项目根目录）：streamlit run app/main.py
+依赖：pip install streamlit pandas numpy openpyxl plotly
 
 架构说明（参考 dbt 分层思维）：
-  models/staging/      → 原始 Excel 清洗与标准化
-  models/intermediate/ → 多表关联（债券 × 财力）
-  models/marts/        → 看板指标计算（聚合 / 格式化）
-  main.py              → Streamlit UI 层，只调用 marts 的结果做渲染
+  models/staging/      → 读取 Parquet 快照（DuckDB 视图优先，不可用时降级原始 Excel）并做列名归一化与 DQC
+  models/intermediate/ → 多表关联（债券 × 财力）+ 中间视图 int_v_issuer_enriched
+  models/marts/        → 看板指标计算（DuckDB 视图优先，pandas 兜底）
+  main.py              → Streamlit UI 层，编排三层调用并渲染（直接查询 DuckDB 视图，同时调用 int_* / marts 函数）
 """
 
 import io as _io
@@ -691,7 +691,7 @@ def run_analysis(df_qg: pd.DataFrame, province: str) -> dict | None:
     ├─────────────────────────────────────────────────────┤
     │  Marts（DuckDB 视图优先，pandas 自动降级）           │
     │    agencies    ← v_agency_market_share WHERE 省份   │
-    │    underwriters← m_underwriter_stats(p_province)   │
+    │    underwriters← v_underwriter_stats WHERE 省份      │
     │    actual_ags  ← v_agency_competitive_landscape    │
     │    sc_zt       ← v_issuer_profile WHERE 省份        │
     └─────────────────────────────────────────────────────┘
@@ -1262,7 +1262,7 @@ with tabs[2]:
             _bench_df = query_duckdb(_bench_sql, _params if _params else None)
 
 
-            # 将 Macro 宽表结果转换为 mart_financial_bench 返回的字典格式
+            # 将内联 SQL 对 int_v_issuer_enriched 的聚合结果转换为 mart_financial_bench 返回的字典格式
             # 确保下游打分逻辑（_score_val）无需修改
             bench = {"n": int(_bench_df["样本数"].iloc[0]) if not _bench_df.empty else 0}
             _col_map = {
@@ -1436,7 +1436,7 @@ with tabs[3]:
             for _, r in high.iterrows(): st.markdown(f'<div class="rec-g"><b>{r["主承销商"]}</b><br>共同客户：{r["共同客户数"]}家<br><span style="font-size:11px">{r["共同客户列表"]}</span></div>', unsafe_allow_html=True)
             if high.empty: st.caption("暂无")
         with adv2:
-            st.markdown("**② 初步合作对象**（1-2家）")
+            st.markdown("**② 初步合作对象**（1家）")
             for _, r in mid.iterrows():  st.markdown(f'<div class="rec-a"><b>{r["主承销商"]}</b><br>共同客户：{r["共同客户数"]}家<br><span style="font-size:11px">{r["共同客户列表"]}</span></div>', unsafe_allow_html=True)
             if mid.empty: st.caption("暂无")
         with adv3:

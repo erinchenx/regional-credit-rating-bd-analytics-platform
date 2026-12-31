@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-models/intermediate/int_province_bonds.py
+models/intermediate/int_data.py
 ==========================================
 【Intermediate 层】多表关联（Join）逻辑
 
@@ -104,10 +104,10 @@ def int_join_fiscal(
     缓存策略：
       - st.cache_data 对 DataFrame 参数做内容哈希（基于 pickle），
         只有当上游 Staging 层输出真正变化时，此函数才重新执行。
-      - show_spinner=False：由 main.py 的外层 spinner 统一展示进度，
+      - show_spinner=False：由 main.py 的 st.status 统一展示分层进度，
         避免内层弹出重复的加载提示。
 
-    - 财力数据取每个城市的最大值（去重聚合）
+    - 按「城市」与财力数据左连接（Staging 层已硬拦截城市重复，保证一城一行）
     - 连接结果中财力列重命名为统一业务列名 FISCAL_COL
     - 去除重复列，避免后续计算冲突
     返回合并后的宽表。
@@ -140,9 +140,9 @@ def int_build_issuer_view(df_province_with_fiscal: pd.DataFrame) -> pd.DataFrame
 
     缓存策略：
       - 同 int_join_fiscal，依赖上游 DataFrame 内容哈希触发失效。
-      - 当用户切换省份时，传入的 df_province_with_fiscal 内容不同，
-        自动触发重算；同省份重复点击则直接命中缓存，无额外开销。
-      - show_spinner=False：进度由 main.py 外层 spinner 统一管理。
+      - 点击「开始分析」切换省份后，传入的 df_province_with_fiscal 内容不同，
+        触发重算；同省份重复分析则直接命中缓存，无额外开销。
+      - show_spinner=False：分层进度由 main.py 的 st.status 统一管理。
 
     规则：
       - 以「发行人中文名称」为粒度去重（每家平台只保留一条记录）
