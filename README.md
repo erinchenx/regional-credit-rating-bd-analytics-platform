@@ -36,7 +36,7 @@ An analytical platform built on a lightweight lakehouse architecture, transformi
 
 ## 项目预览
 
-在线预览：[credit-bd-plat.streamlit.app](https://credit-bd-plat.streamlit.app/)
+在线预览：[credit-bd-analytics.streamlit.app](https://credit-bd-analytics.streamlit.app)
 
 看板截图：
 
